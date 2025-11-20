@@ -1,0 +1,45 @@
+{
+  "GetAccount": {
+    "account_id": "ACC-1234567890"
+  },
+  "GetBalance": {
+    "account_id": "ACC-1234567890"
+  },
+  "CreateAccount": {
+    "customer_id": "CUST-001",
+    "account_type": "CHECKING",
+    "currency": "USD",
+    "initial_balance": 1000.0
+  },
+  "GetTransaction": {
+    "transaction_id": "TXN-1234567890"
+  },
+  "GetAccountStatus": {},
+  "ProcessPayment": {
+    "account_id": "ACC-1234567890",
+    "amount": 100.50,
+    "currency": "USD",
+    "payment_method": {
+      "card_payment": {
+        "card_number": "4111111111111111",
+        "cardholder_name": "John Doe",
+        "cvv": "123"
+      }
+    }
+  },
+  "Transfer": {
+    "from_account_id": "ACC-1234567890",
+    "to_account_id": "ACC-0987654321",
+    "amount": 500.0,
+    "currency": "USD",
+    "description": "Monthly payment"
+  },
+  "ListAccounts": {
+    "customer_id": "CUST-001"
+  },
+  "ListTransactions": {
+    "account_id": "ACC-1234567890",
+    "limit": 10
+  }
+}
+

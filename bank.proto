@@ -1,0 +1,370 @@
+syntax = "proto3";
+
+package bank;
+
+option go_package = "example.com/grpc-practice;bank";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/duration.proto";
+
+// Enum типы для банковской системы
+
+// Тип банковского счета
+enum AccountType {
+  ACCOUNT_TYPE_UNSPECIFIED = 0;
+  CHECKING = 1;  // Текущий счет
+  SAVINGS = 2;   // Сберегательный счет
+  CREDIT = 3;    // Кредитный счет
+}
+
+// Тип транзакции
+enum TransactionType {
+  TRANSACTION_TYPE_UNSPECIFIED = 0;
+  DEPOSIT = 1;    // Пополнение
+  WITHDRAWAL = 2; // Снятие
+  TRANSFER = 3;   // Перевод
+}
+
+// Валюта
+enum Currency {
+  CURRENCY_UNSPECIFIED = 0;
+  USD = 1; // Доллар США
+  EUR = 2; // Евро
+  RUB = 3; // Российский рубль
+}
+
+// Статус транзакции
+enum TransactionStatus {
+  TRANSACTION_STATUS_UNSPECIFIED = 0;
+  PENDING = 1;    // В обработке
+  COMPLETED = 2;  // Завершена
+  FAILED = 3;     // Ошибка
+}
+
+// Базовые структуры данных
+
+// Адрес клиента (вложенное сообщение)
+// Демонстрирует использование nested messages в protobuf
+message Address {
+  string street = 1;      // Улица и номер дома
+  string city = 2;        // Город
+  string state = 3;       // Штат/область
+  string zip_code = 4;    // Почтовый индекс
+  string country = 5;      // Страна
+  
+  // Reserved поля для будущих изменений (обратная совместимость)
+  reserved 6 to 10;
+  reserved "old_field_1", "old_field_2";
+}
+
+// Клиент банка
+// Основная сущность для хранения информации о клиенте банка
+message Customer {
+  string customer_id = 1;   // Уникальный идентификатор клиента (обязательное поле)
+  string first_name = 2;    // Имя клиента
+  string last_name = 3;     // Фамилия клиента
+  string email = 4;         // Email адрес для связи
+  string phone = 5;         // Номер телефона
+  Address address = 6;      // Адрес клиента (вложенное сообщение - пример nested message)
+  bool is_active = 7;       // Статус активности клиента
+  
+  // Reserved для будущих полей
+  reserved 8 to 15;
+}
+
+// Банковский счет
+// Представляет банковский счет клиента с балансом и метаданными
+message Account {
+  string account_id = 1;                    // Уникальный номер счета
+  string customer_id = 2;                  // ID владельца счета
+  AccountType account_type = 3;             // Тип счета (enum: CHECKING, SAVINGS, CREDIT)
+  Currency currency = 4;                   // Валюта счета (enum: USD, EUR, RUB)
+  double balance = 5;                      // Текущий баланс счета
+  google.protobuf.Timestamp created_at = 6; // Дата создания счета (well-known type: Timestamp)
+  bool is_active = 7;                      // Активен ли счет
+  
+  // Reserved для обратной совместимости при будущих изменениях
+  reserved 8 to 20;
+}
+
+// Детали транзакции (вложенное сообщение)
+// Дополнительная информация о транзакции
+message TransactionDetails {
+  string description = 1;                  // Описание транзакции
+  string reference_number = 2;             // Референсный номер
+  string merchant_name = 3;                // Название мерчанта/получателя
+  map<string, string> metadata = 4;       // Дополнительные метаданные (пример использования map типа)
+}
+
+// Транзакция
+// Представляет финансовую транзакцию по счету
+message Transaction {
+  string transaction_id = 1;                        // Уникальный ID транзакции
+  string account_id = 2;                         // ID счета, по которому прошла транзакция
+  TransactionType transaction_type = 3;           // Тип транзакции (enum: DEPOSIT, WITHDRAWAL, TRANSFER)
+  double amount = 4;                             // Сумма транзакции
+  Currency currency = 5;                         // Валюта транзакции
+  TransactionStatus status = 6;                  // Статус транзакции (enum: PENDING, COMPLETED, FAILED)
+  google.protobuf.Timestamp created_at = 7;      // Время создания транзакции (well-known type: Timestamp)
+  google.protobuf.Timestamp processed_at = 8;      // Время обработки транзакции
+  google.protobuf.Duration processing_duration = 9; // Длительность обработки (well-known type: Duration)
+  TransactionDetails details = 10;                 // Детали транзакции (вложенное сообщение)
+}
+
+// Запросы и ответы для Unary RPC
+
+// Запрос на получение счета
+// Используется для получения информации о конкретном счете по его ID
+message GetAccountRequest {
+  string account_id = 1; // ID счета для получения информации
+}
+
+// Ответ с информацией о счете
+message GetAccountResponse {
+  Account account = 1; // Полная информация о счете
+}
+
+// Запрос на получение списка счетов клиента
+// Демонстрирует использование repeated для списков
+message ListAccountsRequest {
+  string customer_id = 1; // ID клиента для получения всех его счетов
+}
+
+// Ответ со списком счетов
+// Пример использования repeated - список счетов клиента
+message ListAccountsResponse {
+  repeated Account accounts = 1; // Список всех счетов клиента (repeated поле)
+  int32 total_count = 2;         // Общее количество счетов
+}
+
+// Запрос на получение баланса
+// Возвращает текущий баланс счета и балансы по всем валютам
+message GetBalanceRequest {
+  string account_id = 1; // ID счета для получения баланса
+}
+
+// Ответ с балансом
+message GetBalanceResponse {
+  string account_id = 1;                         // ID счета
+  double balance = 2;                            // Основной баланс
+  Currency currency = 3;                         // Валюта основного баланса
+  map<string, double> balances_by_currency = 4;  // Балансы по разным валютам (пример использования map)
+  
+  // Reserved для будущих полей
+  reserved 5 to 10;
+}
+
+// Запрос на создание счета
+// Создает новый банковский счет для указанного клиента
+message CreateAccountRequest {
+  string customer_id = 1;      // ID клиента-владельца счета
+  AccountType account_type = 2; // Тип создаваемого счета
+  Currency currency = 3;        // Валюта счета
+  double initial_balance = 4;   // Начальный баланс (может быть 0)
+}
+
+// Ответ на создание счета
+// Возвращает созданный счет с присвоенным account_id
+message CreateAccountResponse {
+  Account account = 1; // Созданный счет со всеми данными
+}
+
+// Запрос на получение транзакции
+// Получает детальную информацию о конкретной транзакции
+message GetTransactionRequest {
+  string transaction_id = 1; // ID транзакции для получения информации
+}
+
+// Ответ с информацией о транзакции
+message GetTransactionResponse {
+  Transaction transaction = 1; // Полная информация о транзакции
+}
+
+// Запрос на получение истории транзакций
+// Демонстрирует использование repeated для списка транзакций
+message ListTransactionsRequest {
+  string account_id = 1;                    // ID счета
+  google.protobuf.Timestamp start_date = 2; // Начальная дата периода (опционально)
+  google.protobuf.Timestamp end_date = 3;   // Конечная дата периода (опционально)
+  int32 limit = 4;                          // Максимальное количество транзакций
+}
+
+// Ответ со списком транзакций
+// Пример использования repeated - список транзакций
+message ListTransactionsResponse {
+  repeated Transaction transactions = 1; // Список транзакций (repeated поле)
+  int32 total_count = 2;                  // Общее количество транзакций
+}
+
+// Запрос на перевод средств
+// Выполняет перевод денежных средств между двумя счетами
+message TransferRequest {
+  string from_account_id = 1; // ID счета отправителя
+  string to_account_id = 2;   // ID счета получателя
+  double amount = 3;          // Сумма перевода (должна быть положительной)
+  Currency currency = 4;       // Валюта перевода
+  string description = 5;      // Описание перевода (опционально)
+}
+
+// Ответ на перевод
+// Возвращает результат операции перевода
+message TransferResponse {
+  string transaction_id = 1;                    // ID созданной транзакции
+  TransactionStatus status = 2;                // Статус выполнения перевода
+  google.protobuf.Duration processing_time = 3; // Время обработки запроса (well-known type: Duration)
+}
+
+// Разные типы платежей (oneof)
+// Демонстрирует использование oneof для условных полей
+// Только одно из полей может быть установлено одновременно
+message PaymentMethod {
+  oneof payment_type {
+    CardPayment card_payment = 1;      // Платеж картой
+    BankTransfer bank_transfer = 2;     // Банковский перевод
+    CashPayment cash_payment = 3;      // Наличный платеж
+  }
+}
+
+// Платеж банковской картой
+message CardPayment {
+  string card_number = 1;      // Номер карты
+  string cardholder_name = 2;  // Имя держателя карты
+  string cvv = 3;              // CVV код карты
+}
+
+// Банковский перевод
+message BankTransfer {
+  string bank_name = 1;        // Название банка
+  string account_number = 2;  // Номер счета получателя
+  string routing_number = 3;   // Маршрутный номер банка
+}
+
+// Наличный платеж
+message CashPayment {
+  string location = 1;        // Место проведения платежа
+  string receipt_number = 2;  // Номер чека
+}
+
+// Запрос на платеж
+// Обрабатывает платеж с использованием различных методов оплаты (oneof)
+message ProcessPaymentRequest {
+  string account_id = 1;        // ID счета для списания средств
+  double amount = 2;            // Сумма платежа
+  Currency currency = 3;        // Валюта платежа
+  PaymentMethod payment_method = 4; // Метод оплаты (oneof: card_payment, bank_transfer, cash_payment)
+}
+
+// Ответ на платеж
+message ProcessPaymentResponse {
+  string transaction_id = 1;    // ID созданной транзакции
+  TransactionStatus status = 2; // Статус обработки платежа
+}
+
+// Банковский сервис
+// Основной сервис для работы с банковскими операциями
+service BankService {
+  // ========== Unary RPC методы ==========
+  // Unary RPC - стандартный запрос-ответ, один запрос, один ответ
+  
+  // Получить информацию о счете
+  // Возвращает полную информацию о банковском счете по его ID
+  // Пример использования: получение данных счета для отображения в интерфейсе
+  rpc GetAccount (GetAccountRequest) returns (GetAccountResponse);
+  
+  // Получить баланс счета
+  // Возвращает текущий баланс счета и балансы по всем валютам
+  // Пример использования: проверка баланса перед операцией
+  rpc GetBalance (GetBalanceRequest) returns (GetBalanceResponse);
+  
+  // Создать новый счет
+  // Создает новый банковский счет для клиента
+  // Пример использования: открытие нового счета при регистрации клиента
+  rpc CreateAccount (CreateAccountRequest) returns (CreateAccountResponse);
+  
+  // Получить информацию о транзакции
+  // Возвращает детальную информацию о конкретной транзакции
+  // Пример использования: просмотр деталей транзакции в истории
+  rpc GetTransaction (GetTransactionRequest) returns (GetTransactionResponse);
+  
+  // Получить статус сервера
+  // Проверка работоспособности банковского сервиса
+  // Пример использования: health check, мониторинг системы
+  rpc GetAccountStatus (google.protobuf.Empty) returns (GetBalanceResponse);
+  
+  // Обработать платеж
+  // Обрабатывает платеж с использованием различных методов оплаты (card, transfer, cash)
+  // Демонстрирует использование oneof для разных типов платежей
+  // Пример использования: оплата товаров/услуг различными способами
+  rpc ProcessPayment (ProcessPaymentRequest) returns (ProcessPaymentResponse);
+  
+  // Выполнить перевод
+  // Переводит средства между двумя счетами
+  // Пример использования: перевод денег между своими счетами или другому клиенту
+  rpc Transfer (TransferRequest) returns (TransferResponse);
+  
+  // Получить список счетов клиента
+  // Возвращает все счета указанного клиента
+  // Демонстрирует использование repeated для списков
+  // Пример использования: отображение всех счетов клиента в интерфейсе
+  rpc ListAccounts (ListAccountsRequest) returns (ListAccountsResponse);
+  
+  // Получить все существующие аккаунты
+  // Возвращает все аккаунты в системе без фильтрации по клиенту
+  // Пример использования: административная панель, отчетность
+  rpc GetAllAccounts (google.protobuf.Empty) returns (ListAccountsResponse);
+  
+  // Получить историю транзакций
+  // Возвращает список транзакций по счету за указанный период
+  // Демонстрирует использование repeated для списков и Timestamp для фильтрации
+  // Пример использования: просмотр истории операций по счету
+  rpc ListTransactions (ListTransactionsRequest) returns (ListTransactionsResponse);
+  
+  // ========== Server-side Streaming RPC методы ==========
+  // Server-side streaming - сервер отправляет поток данных клиенту
+  
+  // Поток транзакций по счету
+  // Отправляет транзакции по счету потоком по мере их обработки
+  // Демонстрирует server-side streaming для больших объемов данных
+  // Пример использования: мониторинг транзакций в реальном времени
+  rpc StreamTransactions (ListTransactionsRequest) returns (stream Transaction);
+  
+  // Поток обновлений баланса
+  // Отправляет обновления баланса счета в реальном времени
+  // Демонстрирует server-side streaming для real-time обновлений
+  // Пример использования: отслеживание изменений баланса в реальном времени
+  rpc StreamAccountUpdates (GetBalanceRequest) returns (stream GetBalanceResponse);
+  
+  // ========== Client-side Streaming RPC методы ==========
+  // Client-side streaming - клиент отправляет поток данных серверу
+  
+  // Массовый перевод средств
+  // Принимает поток запросов на перевод и обрабатывает их пакетно
+  // Демонстрирует client-side streaming для массовых операций
+  // Пример использования: обработка множественных переводов за один запрос
+  rpc BatchTransfer (stream TransferRequest) returns (TransferResponse);
+  
+  // Массовое создание счетов
+  // Принимает поток запросов на создание счетов и создает их пакетно
+  // Демонстрирует client-side streaming для массовых операций
+  // Пример использования: открытие множества счетов для корпоративных клиентов
+  rpc BatchCreateAccounts (stream CreateAccountRequest) returns (CreateAccountResponse);
+  
+  // ========== Bidirectional Streaming RPC методы ==========
+  // Bidirectional streaming - двусторонний поток данных
+  
+  // Мониторинг транзакций в реальном времени
+  // Двусторонний поток для мониторинга и управления транзакциями
+  // Клиент отправляет фильтры, сервер отправляет соответствующие транзакции
+  // Демонстрирует bidirectional streaming для интерактивных операций
+  // Пример использования: система мониторинга транзакций с возможностью изменения фильтров
+  rpc RealTimeMonitoring (stream GetTransactionRequest) returns (stream Transaction);
+  
+  // Обнаружение мошенничества
+  // Двусторонний поток для проверки транзакций на мошенничество
+  // Клиент отправляет транзакции для проверки, сервер отправляет результаты анализа
+  // Демонстрирует bidirectional streaming для обработки потока данных
+  // Пример использования: система фрод-мониторинга в реальном времени
+  rpc FraudDetection (stream Transaction) returns (stream Transaction);
+}
+

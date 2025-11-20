@@ -1,0 +1,26 @@
+syntax = "proto3"; // Всегда начинайте с синтаксиса
+
+package greeter; // Название пакета
+
+option go_package = "example.com/grpc-practice;greeter";
+
+import "google/protobuf/empty.proto";
+
+// 1. Определение структуры данных (сообщения)
+message HelloRequest {
+  string name = 1; // Поле "name" типа string. 1 - это уникальный порядковый номер поля.
+  int32 age = 2;   // Поле "age" типа int32.
+}
+
+message HelloResponse {
+  string message = 1;
+}
+
+// 2. Определение сервиса и методов (RPC)
+service GreeterService {
+  // RPC метод SayHello принимает HelloRequest и возвращает HelloResponse
+  rpc SayHello (HelloRequest) returns (HelloResponse);
+  
+  // Пример второго метода
+  rpc GetStatus (google.protobuf.Empty) returns (HelloResponse); 
+}
